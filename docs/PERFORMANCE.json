@@ -1,0 +1,15 @@
+{
+  "date": "2026-10-23",
+  "device": "Samsung SM-A175F",
+  "mode": "Flutter profile",
+  "scenario": "4 catalog/profile round trips with scrolling",
+  "frames": 509,
+  "p95BuildMs": 13.061,
+  "p95RasterMs": 9.655,
+  "orderId": "NK-33d285ed4d1086579e29a6ab",
+  "stockRestored": true,
+  "customerSawAdminUpdate": true,
+  "catalogCount": 8,
+  "stockBeforeProbe": 12,
+  "note": "Warm UI sample on one physical device; not a guarantee for every device or refresh rate."
+}

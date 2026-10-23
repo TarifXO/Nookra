@@ -1,0 +1,137 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function admin() { return signedIn() && request.auth.token.get('admin', false) == true; }
+    function validText(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+    function validStockChange(productId) {
+      let next = request.resource.data;
+      let path = /databases/$(database)/documents/orders/$(next.stockOrderId);
+      let order = getAfter(path).data;
+      let line = order.items[next.stockOrderIndex];
+      let count = line.quantity;
+      return signedIn() && !exists(path)
+        && order.userId == request.auth.uid && order.createdAt == request.time
+        && next.stockOrderIndex is int && next.stockOrderIndex >= 0 && next.stockOrderIndex < 8
+        && line.keys().hasOnly(['productId','quantity','priceMinor','nameAr','nameEn'])
+        && line.productId == productId && count is int && count > 0 && count <= 20
+        && line.priceMinor == resource.data.priceMinor
+        && line.nameAr == resource.data.nameAr && line.nameEn == resource.data.nameEn
+        && next.diff(resource.data).affectedKeys().hasOnly(['stock','stockOrderId','stockOrderIndex','stockUpdatedAt'])
+        && next.stockUpdatedAt == request.time
+        && next.stock is int && next.stock >= 0
+        && next.stock == resource.data.stock - count;
+    }
+    function validProduct(p) {
+      return validText(p.nameAr,2,100) && validText(p.nameEn,2,100)
+        && validText(p.descriptionAr,2,2000) && validText(p.descriptionEn,2,2000)
+        && p.priceMinor is int && p.priceMinor >= 0 && p.priceMinor <= 100000000
+        && p.stock is int && p.stock >= 0 && p.stock <= 1000000
+        && p.active is bool && p.featured is bool
+        && p.category in ['seating','lighting','tables','decor','storage']
+        && p.kind in ['chair','sofa','lamp','table','vase','shelf']
+        && p.colorValue is int && p.colorValue >= 0 && p.colorValue <= 4294967295
+        && (p.compareAtMinor == null || (p.compareAtMinor is int && p.compareAtMinor >= p.priceMinor))
+        && p.imageUrl is string && p.imageUrl.size() <= 2000
+        && (p.imageUrl == '' || p.imageUrl.matches('https://[^\\s]+'));
+    }
+    match /products/{productId} {
+      allow read: if resource.data.active == true || admin();
+      allow create: if admin() && validProduct(request.resource.data);
+      allow update: if (admin() && validProduct(request.resource.data)) || validStockChange(productId);
+      allow delete: if false;
+    }
+    function lineValid(order, id, i) {
+      return i >= order.items.size() || checkedLine(order.items[i].productId, id, i);
+    }
+    function checkedLine(productId, orderId, index) {
+      let p = getAfter(/databases/$(database)/documents/products/$(productId)).data;
+      return p.active == true && p.stockOrderId == orderId
+        && p.stockOrderIndex == index && p.stockUpdatedAt == request.time;
+    }
+    function lineTotal(items, i) {
+      return i < items.size() ? items[i].priceMinor * items[i].quantity : 0;
+    }
+    function total(items) {
+      return lineTotal(items,0) + lineTotal(items,1) + lineTotal(items,2)
+        + lineTotal(items,3) + lineTotal(items,4) + lineTotal(items,5)
+        + lineTotal(items,6) + lineTotal(items,7);
+    }
+    function validAddress(a) {
+      return a.keys().hasOnly(['name','phone','city','street'])
+        && validText(a.name,2,100) && validText(a.phone,7,24)
+        && a.phone.matches('.*[0-9].*') && validText(a.city,2,100) && validText(a.street,2,300);
+    }
+    function validNewOrder(id) {
+      let o = request.resource.data;
+      let rate = getAfter(/databases/$(database)/documents/users/$(request.auth.uid)/private/checkout).data;
+      return o.keys().hasOnly(['schemaVersion','requestId','fingerprint','items','userId',
+          'address','status','coupon','currency','paymentMethod','subtotalMinor','discountMinor',
+          'shippingMinor','totalMinor','createdAt','updatedAt'])
+        && o.schemaVersion == 2 && o.userId == request.auth.uid
+        && o.requestId is string && o.requestId.matches('[a-zA-Z0-9-]{16,80}') && id == 'NK-' + o.requestId
+        && o.fingerprint is string && o.fingerprint.matches('[a-f0-9]{64}')
+        && o.status == 'placed' && o.currency == 'EGP' && o.paymentMethod == 'cash_on_delivery'
+        && o.createdAt == request.time && o.updatedAt == request.time
+        && rate.orderId == id && rate.updatedAt == request.time
+        && validAddress(o.address)
+        && o.items is list && o.items.size() >= 1 && o.items.size() <= 8
+        && lineValid(o,id,0) && lineValid(o,id,1) && lineValid(o,id,2) && lineValid(o,id,3)
+        && lineValid(o,id,4) && lineValid(o,id,5) && lineValid(o,id,6) && lineValid(o,id,7)
+        && o.subtotalMinor is int && o.subtotalMinor == total(o.items)
+        && o.subtotalMinor >= 0 && o.subtotalMinor <= 100000000
+        && o.coupon in ['', 'WELCOME10']
+        && o.discountMinor is int && o.discountMinor == (o.coupon == 'WELCOME10' ? math.floor(o.subtotalMinor / 10) : 0)
+        && o.shippingMinor is int && o.shippingMinor == (o.subtotalMinor == 0 || o.subtotalMinor - o.discountMinor >= 150000 ? 0 : 6500)
+        && o.totalMinor is int && o.totalMinor == o.subtotalMinor - o.discountMinor + o.shippingMinor;
+    }
+    function statusChange() {
+      let before = resource.data.status;
+      let after = request.resource.data.status;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && request.resource.data.updatedAt == request.time
+        && (before == after || (before == 'placed' && after in ['confirmed','cancelled'])
+          || (before == 'confirmed' && after in ['shipped','cancelled'])
+          || (before == 'shipped' && after == 'delivered'));
+    }
+    function redactOwnOrder() {
+      let o = request.resource.data;
+      return resource.data.userId == request.auth.uid
+        && o.diff(resource.data).affectedKeys().hasOnly(['userId','address','fingerprint','accountDeleted'])
+        && o.userId == 'deleted' && o.accountDeleted == true && !('fingerprint' in o)
+        && o.address == {'name':'','phone':'','city':'','street':''};
+    }
+    match /orders/{orderId} {
+      // A transaction may read its not-yet-created order to safely retry a request.
+      allow get: if signedIn() && (!exists(/databases/$(database)/documents/orders/$(orderId))
+        || resource.data.userId == request.auth.uid || admin());
+      allow list: if signedIn() && (resource.data.userId == request.auth.uid || admin());
+      allow create: if signedIn() && validNewOrder(orderId);
+      allow update: if signedIn() && ((admin() && statusChange()) || redactOwnOrder());
+      allow delete: if false;
+    }
+    function rateOrderValid(uid, data) {
+      let path = /databases/$(database)/documents/orders/$(data.orderId);
+      let order = getAfter(path).data;
+      return data.keys().hasOnly(['count','windowStart','orderId','updatedAt'])
+        && data.count is int && data.count > 0 && data.count <= 20
+        && data.updatedAt == request.time && !exists(path)
+        && order.userId == uid && order.createdAt == request.time;
+    }
+    match /users/{uid}/private/checkout {
+      allow get: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && request.auth.uid == uid && rateOrderValid(uid,request.resource.data)
+        && request.resource.data.count == 1 && request.resource.data.windowStart == request.time;
+      allow update: if signedIn() && request.auth.uid == uid && rateOrderValid(uid,request.resource.data)
+        && ((request.time < resource.data.windowStart + duration.value(1,'h')
+              && request.resource.data.windowStart == resource.data.windowStart
+              && request.resource.data.count == resource.data.count + 1)
+          || (request.time >= resource.data.windowStart + duration.value(1,'h')
+              && request.resource.data.windowStart == request.time && request.resource.data.count == 1));
+      allow delete: if false;
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

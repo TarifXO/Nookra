@@ -1,0 +1,29 @@
+{
+  "name": "nookra-functions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "test": "node --test test/commerce.test.js",
+    "test:emulator": "node --test test/emulator.test.js test/spark.test.js",
+    "seed": "node scripts/seed.mjs",
+    "admin": "node scripts/admin.mjs",
+    "check": "node --check src/index.js",
+    "test:spark": "node --test test/spark.test.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^14.5.0",
+    "firebase-functions": "^7.4.0"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.1.0"
+  },
+  "overrides": {
+    "@grpc/grpc-js": "^1.13.6"
+  }
+}

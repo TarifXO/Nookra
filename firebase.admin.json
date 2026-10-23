@@ -1,0 +1,10 @@
+{
+  "hosting": {
+    "public": "build/admin",
+    "ignore": ["firebase.admin.json", "**/.*", "**/node_modules/**"],
+    "rewrites": [{"source": "**", "destination": "/index.html"}],
+    "headers": [{"source":"**","headers":[
+      {"key":"X-Content-Type-Options","value":"nosniff"},
+      {"key":"Referrer-Policy","value":"strict-origin-when-cross-origin"}]}]
+  }
+}
