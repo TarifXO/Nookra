@@ -1,12 +1,12 @@
 # Continue Nookra on a MacBook
 
-This is the existing Flutter project, independent of GlowMart. Android and Studio have been built and tested. The iOS source and Firebase configuration exist, but the first macOS/iPhone build still needs verification.
+This is the existing Flutter project, independent of GlowMart. Android and Studio have been built and tested. The Mac iOS simulator build and live catalog/profile/navigation checks have now passed; see [iOS verification](IOS_VERIFICATION.md). Physical iPhone signing and the live iOS order/admin workflow still need verification.
 
 ## Clone and open
 
 1. Sign into GitHub on the Mac with access to this private repository.
 2. Clone it using GitHub Desktop, or `git clone YOUR_PRIVATE_REPOSITORY_URL` in Terminal. Open the resulting Nookra folder in a local Codex chat and sign in with your existing ChatGPT account.
-3. Install Xcode, complete its first launch, install iOS platform/simulator support, and add your Apple Account in Xcode Settings. Use Flutter 3.44 / Dart 3.12 compatible with the checked-in lockfile; let `flutter doctor -v` identify missing tooling.
+3. Install Xcode, complete its first launch, install iOS platform/simulator support, and add your Apple Account in Xcode Settings for physical-device signing. Use Flutter 3.44.9 / Dart 3.12.2 compatible with the checked-in lockfile. With Xcode 27, the original Flutter 3.44.0 has a framework architecture-verification bug fixed in later 3.44 patches; see [the Mac verification report](IOS_VERIFICATION.md). Let `flutter doctor -v` identify missing tooling.
 
 ## Restore your local configuration
 
@@ -22,6 +22,8 @@ The app initializes Firebase from platform-specific Dart defines. Do not use the
 ## First build and device test
 
 Run from the repository root after Flutter is installed and on PATH:
+
+On the configured Mac, `source .tool-cache/env.sh` enables the ignored project-local SDK and package cache for the current terminal. These local tools are not transferred by Git.
 
 ```sh
 flutter doctor -v

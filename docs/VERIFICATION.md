@@ -13,7 +13,7 @@ This report records checks actually completed in this Windows workspace and on a
 | Real web admin sign-in and product save | Passed |
 | Live Android profile build | Passed |
 | Native live account/order/admin workflow | Passed |
-| iOS build/device testing | Not performed; requires macOS/Xcode and an iPhone |
+| iOS build/device testing | Mac simulator build and live profile/navigation test passed; see [iOS verification](IOS_VERIFICATION.md). Physical iPhone/signing untested |
 
 ## Live Firebase and phone workflow
 
@@ -52,7 +52,7 @@ Cash on delivery; single store; up to eight distinct products per order and twen
 
 Storage uploads remain off because the owner requested the free plan. HTTPS product image URLs and procedural artwork work. App Check providers/enforcement have not been configured; Auth claims and Firestore rules are the current authorization boundary. Cloud Functions are optional source only and are not invoked by the client.
 
-Owner credentials and platform config are in config/*.local.json and excluded from the source archive. Release signing, iOS verification, merchant support contact, policies and delivery commitments remain release configuration work. The installed profile APK is for verification, not a signed store submission.
+Owner credentials and platform config are in config/*.local.json and excluded from the source archive. Release signing, physical iPhone verification, the live iOS order/admin workflow, merchant support contact, policies and delivery commitments remain release configuration work. The installed profile APK is for verification, not a signed store submission.
 
 ## Signup names and main-screen Back update
 
